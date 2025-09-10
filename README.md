@@ -26,20 +26,16 @@ The **Municipality Help System** is a Windows Forms application built using **C#
 
 The system follows a **modular design** with separation of concerns:
 
-1. **Forms/UI Layer**
-   - `Form1` – Main application form with navigation and welcome dashboard.
-   - `ReportIssueForm` – Dedicated form for submitting new issues.
+- **/Forms** – Contains all secondary forms for specific functionality:
+  - `LocalEventsForm.cs` – Displays local events and announcements.
+  - `ReportIssueForm.cs` – Form for submitting new municipal issues.
+  - `ServiceStatusForm.cs` – Displays status of submitted service requests.
 
-2. **Models**
-   - `IssueReport` – Represents a single issue with properties for location, category, description, media path, and timestamp.
-
-3. **Data Structures**
-   - `IssueLinkedList` – Custom linked list for storing all issues.
-   - `IssueQueue` – FIFO queue for pending issues.
-   - `CategoryIndexBST` – BST keyed by category containing linked list buckets for categorized issues.
-
-4. **Repository**
-   - `IssueRepository` – Static class that manages all issues and maintains the data structures.
+- **Form1.cs** – Main form with navigation panel, welcome screen, and container for embedding other forms.  
+- **IssueReport.cs** – Model class representing an issue report.  
+- **Program.cs** – Application entry point (`Main` method).  
+- **README.md** – Project documentation.  
+- **LICENSE** – License information.
 
 ---
 
