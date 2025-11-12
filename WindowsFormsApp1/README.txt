@@ -1,95 +1,121 @@
-﻿# Municipality Help System
-
-## Overview
-
-The **Municipality Help System** is a Windows Forms application built using **C#** and **.NET Framework**, designed to streamline the process of reporting municipal issues, tracking service requests, and providing community announcements. The system provides an intuitive user interface for citizens to report issues with optional media attachments, while maintaining a structured backend for storing and categorizing issues.
-
----
-
-## Features
+﻿## Features
 
 ### User-Facing Features
-- **Report Issues:** Users can submit issues with details such as location, category, description, and attach images/videos.
-- **Progress Tracking:** Visual feedback on the number of issues submitted via a progress bar.
-- **Welcome Dashboard:** A friendly welcome screen with announcements and instructions for first-time users.
-- **Category Selection:** Issues can be categorized (Roads, Water, Electricity, Sanitation, Other), with categories dynamically loaded from the system repository.
+- **Report Issues:** Submit issues with detailed fields including `Location`, `Category`, `Description`, and optional images/videos.  
+- **Progress Tracking:** Visual feedback through a progress bar that reflects the total number of issues submitted.  
+- **Welcome Dashboard:** A central dashboard with a personalized welcome message, latest announcements, and easy navigation.  
+- **Category Selection:** Issues can be categorized into predefined categories (Roads, Water, Electricity, Sanitation, Other), ensuring proper routing and analysis.  
+- **Announcements Panel:** Displays the latest municipal announcements in visually distinct info boxes for clarity.  
 
 ### Admin/Backend Features
-- **Custom Data Structures:** Issues are managed using linked lists, queues, and a binary search tree (BST) for efficient categorization and retrieval.
-- **Repository Management:** Centralized static repository maintains all issues and handles insertion into relevant data structures.
-- **Queue Handling:** FIFO queue ensures pending issues are tracked in order of submission.
-- **Category Indexing:** BST keyed by category enables fast lookup and retrieval of issues per category.
+- **Custom Data Structures:** Efficient handling of issues using a linked list, queue, and a category-based Binary Search Tree (BST).  
+- **Repository Management:** A centralized static repository manages all submitted issues and maintains the data structures for fast retrieval.  
+- **Queue Handling:** FIFO queue tracks pending issues in order of submission.  
+- **Category Indexing:** BST keyed by category enables quick lookup and efficient organization of issues.  
 
 ---
 
 ## Architecture
 
-The system follows a **modular design** with separation of concerns:
+The system follows a **modular design pattern** with clear separation of concerns:
 
 1. **Forms/UI Layer**
-   - `Form1` – Main application form with navigation and welcome dashboard.
-   - `ReportIssueForm` – Dedicated form for submitting new issues.
+   - `Form1` – Main application form with navigation panel, welcome dashboard, announcements, and summary statistics.  
+   - `ReportIssueForm` – Dedicated form for submitting new issues with a consistent theme and layout.  
+   - `LocalEventsForm` – Displays events and municipal notices in a visually appealing, scrollable panel.  
 
 2. **Models**
-   - `IssueReport` – Represents a single issue with properties for location, category, description, media path, and timestamp.
+   - `IssueReport` – Represents an individual issue with properties such as `Location`, `Category`, `Description`, `MediaPath`, and `Timestamp`.  
 
 3. **Data Structures**
-   - `IssueLinkedList` – Custom linked list for storing all issues.
-   - `IssueQueue` – FIFO queue for pending issues.
-   - `CategoryIndexBST` – BST keyed by category containing linked list buckets for categorized issues.
+   - `IssueLinkedList` – Custom linked list storing all submitted issues.  
+   - `IssueQueue` – FIFO queue for pending issues to maintain order.  
+   - `CategoryIndexBST` – BST keyed by issue category, containing linked list buckets for categorized issues.  
 
 4. **Repository**
-   - `IssueRepository` – Static class that manages all issues and maintains the data structures.
+   - `IssueRepository` – Static class managing all issues and interacting with data structures to support efficient CRUD operations.  
 
 ---
 
 ## Installation & Requirements
 
-- **Requirements:**
-  - Windows OS
-  - Visual Studio 2022 or later
-  - .NET Framework 4.7.2 or higher
+- **System Requirements:**
+  - Windows 10 or later  
+  - Visual Studio 2022 or higher  
+  - .NET Framework 4.7.2 or higher  
 
-- **Setup:**
-  1. Clone or download the repository.
-  2. Open the solution (`.sln`) file in Visual Studio.
-  3. Build the solution to restore dependencies.
-  4. Run the application by pressing `F5` or selecting **Start Debugging**.
+- **Setup Instructions:**
+  1. Clone or download the repository:  
+     `git clone https://github.com/EthannBuck/MunicipalityHelpSystem.git`
+  2. Open the solution file (`.sln`) in Visual Studio.  
+  3. Build the solution to restore any dependencies.  
+  4. Run the application using `F5` (Start Debugging) or `Ctrl + F5` (Run without Debugging).  
 
 ---
 
-## Usage
+## Usage Guide
 
-1. **Launch the application** to see the welcome screen.
-2. **Navigate to "Report an Issue"** using the left-side navigation panel.
-3. **Fill out the issue form** with location, category, description, and optionally attach media.
-4. **Submit the issue** to store it in the system repository.
-5. **Progress bar** updates according to the total number of submitted issues.
+1. **Launch the Application**  
+   - The welcome dashboard displays with the latest announcements, summary statistics, and navigation panel.
 
-> **Note:** "Events and Announcements" and "Service Request Status" sections are currently placeholders for future implementation.
+2. **Navigate to "Report an Issue"**  
+   - Fill in `Location`, `Category`, `Description`, and optionally attach media.  
+
+3. **Submit the Issue**  
+   - Progress bars update automatically, reflecting total issues submitted.  
+
+4. **Check Announcements**  
+   - View the latest updates on municipal maintenance, events, and notices.  
+
+5. **Future Functionality**  
+   - The "Service Request Status" and "Events and Announcements" sections are placeholders for dynamic data integration.  
+
+---
+
+## UI & UX Design
+
+- **Consistent Visual Theme:** Light blue backgrounds, soft borders, and modern typography (`Segoe UI`) for clarity.  
+- **Announcements Panel:** Each announcement displayed in a separate info box with padding, background color, and italic font for emphasis.  
+- **Navigation Panel:** Docked to the left with hover effects for interactive user experience.  
+- **Summary Section:** Displays metrics like `Total Issues Reported`, `Pending Requests`, and `Categories Tracked` in visually distinct cards.  
+- **Accessibility:** High-contrast text and intuitive layout to improve usability for all users.  
+
+---
+
+## Future Enhancements
+
+- **Database Integration:** Connect issue reports to a SQL Server or Azure database for persistent storage and analytics.  
+- **User Authentication:** Implement role-based login for citizens and municipal staff.  
+- **Real-Time Status Updates:** Dynamically track the progress of submitted issues.  
+- **Notification System:** Push notifications or emails for important municipal updates.  
+- **Enhanced Analytics:** Provide charts and graphs for issue trends and category summaries.  
 
 ---
 
 ## Contributing
 
-Contributions are welcome! To contribute:
+Contributions are welcome! To contribute:  
 
-1. Fork the repository.
-2. Create a feature branch (`git checkout -b feature/new-feature`).
-3. Commit changes (`git commit -m "Add new feature"`).
-4. Push to the branch (`git push origin feature/new-feature`).
-5. Open a pull request.
+1. Fork the repository  
+2. Create a feature branch:  
+   `git checkout -b feature/new-feature`
+3. Commit your changes:  
+   `git commit -m 'Add new feature'`
+4. Push to the branch:  
+   `git push origin feature/new-feature`
+5. Open a pull request for review.
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
-
----
+This project is licensed under the MIT License – see LICENSE for details.
 
 ## Author
 
-**Ethan Buck**  
+Ethan Buck  
 Computer Application Development Student  
 Email: ST10250745@vcconnect.edu.za
+GitHub: [https://github.com/EthannBuck/MunicipalityHelpSystem.git]
+
+

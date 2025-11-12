@@ -1,54 +1,90 @@
 ﻿using System;
 using System.Drawing;
-using System.IO;
 using System.Windows.Forms;
 
 namespace WindowsFormApp1
 {
-    // Form for reporting an issue to the municipality system
     public partial class ReportIssueForm : Form
     {
-        // Path of any attached file (image/video)
         private string _attachedFilePath;
+        private HomePage _parentForm;
 
-        // Reference to the main form, used to navigate back
-        private Form1 _parentForm;
-
-        // Constructor, takes reference to parent form
-        public ReportIssueForm(Form1 parent)
+        public ReportIssueForm(HomePage parent)
         {
             InitializeComponent();
 
-            // Set form appearance
             this.StartPosition = FormStartPosition.CenterParent;
-            this.BackColor = Color.FromArgb(250, 250, 255);
-            this.Font = new Font("Segoe UI", 10, FontStyle.Regular);
+            this.BackColor = Color.FromArgb(245, 247, 250);
+            this.Font = new Font("Segoe UI", 10F);
 
             _parentForm = parent;
+
+            // Setup placeholders on load
+            SetupPlaceholders();
+
+            // Populate categories on load
+            LoadCategories();
+
+            // Hook up text changed events for progress bar updates
+            txtLocation.TextChanged += (s, e) => UpdateProgressBarDynamic();
+            richTextBoxDescription.TextChanged += (s, e) => UpdateProgressBarDynamic();
+            comboBoxCategory.SelectedIndexChanged += (s, e) => UpdateProgressBarDynamic();
         }
 
-        // Load event initializes the category dropdown and progress bar
-        private void ReportIssueForm_Load(object sender, EventArgs e)
+        private void SetupPlaceholders()
+        {
+            txtLocation.ForeColor = Color.Gray;
+            txtLocation.Text = "Enter location of the issue...";
+            txtLocation.Enter += (s, e) =>
+            {
+                if (txtLocation.Text == "Enter location of the issue...")
+                {
+                    txtLocation.Text = "";
+                    txtLocation.ForeColor = Color.Black;
+                }
+            };
+            txtLocation.Leave += (s, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(txtLocation.Text))
+                {
+                    txtLocation.Text = "Enter location of the issue...";
+                    txtLocation.ForeColor = Color.Gray;
+                }
+            };
+
+            richTextBoxDescription.ForeColor = Color.Gray;
+            richTextBoxDescription.Text = "Describe the issue in detail...";
+            richTextBoxDescription.Enter += (s, e) =>
+            {
+                if (richTextBoxDescription.Text == "Describe the issue in detail...")
+                {
+                    richTextBoxDescription.Text = "";
+                    richTextBoxDescription.ForeColor = Color.Black;
+                }
+            };
+            richTextBoxDescription.Leave += (s, e) =>
+            {
+                if (string.IsNullOrWhiteSpace(richTextBoxDescription.Text))
+                {
+                    richTextBoxDescription.Text = "Describe the issue in detail...";
+                    richTextBoxDescription.ForeColor = Color.Gray;
+                }
+            };
+        }
+
+        private void LoadCategories()
         {
             comboBoxCategory.Items.Clear();
 
-            // Populate category dropdown from repository
-            foreach (var cat in IssueRepository.ByCategory.CategoriesInOrder())
-            {
-                comboBoxCategory.Items.Add(System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(cat));
-            }
+            string[] categories = new string[] { "Roads", "Water", "Electricity", "Sanitation", "Other" };
 
-            // Fallback if no categories exist
-            if (comboBoxCategory.Items.Count == 0)
-            {
-                comboBoxCategory.Items.AddRange(new object[] { "Roads", "Water", "Electricity", "Sanitation", "Other" });
-            }
+            foreach (var cat in categories)
+                comboBoxCategory.Items.Add(cat);
 
-            comboBoxCategory.SelectedIndex = 0;
-            UpdateProgressBar();
+            if (comboBoxCategory.Items.Count > 0)
+                comboBoxCategory.SelectedIndex = 0;
         }
 
-        // Button click to attach media file
         private void btnAttachMedia_Click(object sender, EventArgs e)
         {
             using (var dlg = new OpenFileDialog())
@@ -57,26 +93,26 @@ namespace WindowsFormApp1
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
                     _attachedFilePath = dlg.FileName;
-                    lblAttachment.Text = Path.GetFileName(_attachedFilePath);
+                    lblAttachment.Text = System.IO.Path.GetFileName(_attachedFilePath);
+                    UpdateProgressBarDynamic();
                 }
             }
         }
 
-        // Button click to submit issue
         private void btnSubmit_Click(object sender, EventArgs e)
         {
             var location = txtLocation.Text?.Trim();
             var category = (comboBoxCategory.SelectedItem ?? "").ToString().Trim();
             var description = richTextBoxDescription.Text?.Trim();
 
-            // Validate required fields
-            if (string.IsNullOrEmpty(location) || string.IsNullOrEmpty(category) || string.IsNullOrEmpty(description))
+            if (string.IsNullOrEmpty(location) || location == "Enter location of the issue..." ||
+                string.IsNullOrEmpty(category) ||
+                string.IsNullOrEmpty(description) || description == "Describe the issue in detail...")
             {
-                MessageBox.Show("Please complete Location, Category and Description before submitting.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Please complete Location, Category, and Description before submitting.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            // Create new issue object
             var issue = new IssueReport()
             {
                 Location = location,
@@ -86,33 +122,49 @@ namespace WindowsFormApp1
                 SubmittedAt = DateTime.Now
             };
 
-            // Add issue to repository
             IssueRepository.Add(issue);
 
-            UpdateProgressBar();
-
-            // Confirmation message
             MessageBox.Show("Your issue has been submitted. Thank you.", "Submitted", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-            // Clear form fields for new entry
-            txtLocation.Text = "";
-            richTextBoxDescription.Text = "";
+            // Reset form
+            txtLocation.Text = "Enter location of the issue...";
+            txtLocation.ForeColor = Color.Gray;
+
+            richTextBoxDescription.Text = "Describe the issue in detail...";
+            richTextBoxDescription.ForeColor = Color.Gray;
+
+            comboBoxCategory.SelectedIndex = 0;
+
             _attachedFilePath = null;
             lblAttachment.Text = "No file attached";
+
+            progressBarEngagement.Value = 0;
         }
 
-        // Button click to go back to welcome screen
         private void btnBack_Click(object sender, EventArgs e)
         {
             _parentForm.ShowWelcomeScreen();
+            this.Close();
         }
 
-        // Update progress bar based on total submitted issues
-        private void UpdateProgressBar()
+        private void UpdateProgressBarDynamic()
         {
-            int total = IssueRepository.AllIssues.Count;
-            var value = Math.Min(10, total); // Max progress is 10
-            progressBarEngagement.Value = value;
+            int progress = 0;
+
+            if (!string.IsNullOrWhiteSpace(txtLocation.Text) && txtLocation.ForeColor != Color.Gray)
+                progress++;
+
+            if (!string.IsNullOrWhiteSpace(richTextBoxDescription.Text) && richTextBoxDescription.ForeColor != Color.Gray)
+                progress++;
+
+            if (comboBoxCategory.SelectedIndex > 0)
+                progress++;
+
+            if (!string.IsNullOrEmpty(_attachedFilePath))
+                progress++;
+
+            progressBarEngagement.Maximum = 4;
+            progressBarEngagement.Value = progress;
         }
     }
 }
