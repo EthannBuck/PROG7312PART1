@@ -8,71 +8,39 @@ namespace WindowsFormApp1
 {
     public partial class LocalEventsForm : Form
     {
-        private HomePage parentForm;
+        private Form1 parentForm;
 
-        public LocalEventsForm(HomePage parent)
+        public LocalEventsForm(Form1 parent)
         {
             InitializeComponent();
             parentForm = parent;
-
-            // Hook up events here if not hooked in Designer
-            this.Load += LocalEventsForm_Load;
-            lstEvents.SelectedIndexChanged += lstEvents_SelectedIndexChanged;
-            btnSearch.Click += btnSearch_Click;
-            btnClearSearch.Click += btnClearSearch_Click;
-            btnSubmitEvent.Click += btnSubmitEvent_Click;
-            btnProcessSubmissions.Click += btnProcessSubmissions_Click;
         }
 
         private void LocalEventsForm_Load(object sender, EventArgs e)
         {
-            this.Size = new Size(1200, 650);
-            this.StartPosition = FormStartPosition.CenterParent;
+            DisplayAllEvents();
 
-            // Populate dropdowns
-            cmbCategory.Items.Clear();
             cmbCategory.Items.Add("All Categories");
             cmbCategory.Items.AddRange(EventRepository.Categories.ToArray());
             cmbCategory.SelectedIndex = 0;
 
-            cmbSortBy.Items.Clear();
             cmbSortBy.Items.AddRange(new string[] { "Date", "Category", "Title" });
             cmbSortBy.SelectedIndex = 0;
-
-            cmbSortOrder.Items.Clear();
             cmbSortOrder.Items.AddRange(new string[] { "Ascending", "Descending" });
             cmbSortOrder.SelectedIndex = 0;
 
-            // Initialize placeholders 
-            InitializePlaceholder(txtSearch, "Search events...");
-            InitializePlaceholder(txtNewTitle, "Enter event title...");
-            InitializePlaceholder(txtNewCategory, "Enter event category...");
-            InitializePlaceholder(txtNewDesc, "Enter event description...");
+            chkUseDate.Checked = false;
 
-            // Load initial data
-            DisplayAllEvents();
-            DisplayRecommendations();
-            DisplayLastViewed();
-            UpdateSubmissionQueueCount();
-
-            // Show/hide placeholder labels
-            txtSearch.TextChanged += (s, ev) => lblSearchHint.Visible = string.IsNullOrWhiteSpace(txtSearch.Text);
-            txtSearch.GotFocus += (s, ev) => lblSearchHint.Visible = false;
-            txtSearch.LostFocus += (s, ev) => lblSearchHint.Visible = string.IsNullOrWhiteSpace(txtSearch.Text);
-
-            txtNewTitle.TextChanged += (s, ev) => lblNewTitleHint.Visible = string.IsNullOrWhiteSpace(txtNewTitle.Text);
-            txtNewCategory.TextChanged += (s, ev) => lblNewCatHint.Visible = string.IsNullOrWhiteSpace(txtNewCategory.Text);
-            txtNewDesc.TextChanged += (s, ev) => lblNewDescHint.Visible = string.IsNullOrWhiteSpace(txtNewDesc.Text);
-
-            lblRecommendations.Location = new Point(800, lblRecommendations.Location.Y);
-            lblLastViewed.Location = new Point(800, lblLastViewed.Location.Y);
-
+            InitializeTextBoxPlaceholder(txtSearch, "Search event name...");
+            InitializeTextBoxPlaceholder(txtNewTitle, "Enter event title");
+            InitializeTextBoxPlaceholder(txtNewCategory, "Enter event category");
+            InitializeTextBoxPlaceholder(txtNewDesc, "Enter event description");
         }
 
-        private void InitializePlaceholder(TextBox textBox, string placeholder)
+        private void InitializeTextBoxPlaceholder(TextBox textBox, string placeholder)
         {
-            textBox.Text = placeholder;
             textBox.ForeColor = Color.Gray;
+            textBox.Text = placeholder;
 
             textBox.GotFocus += (s, e) =>
             {
@@ -82,7 +50,6 @@ namespace WindowsFormApp1
                     textBox.ForeColor = Color.Black;
                 }
             };
-
             textBox.LostFocus += (s, e) =>
             {
                 if (string.IsNullOrWhiteSpace(textBox.Text))
@@ -96,22 +63,25 @@ namespace WindowsFormApp1
         private void DisplayAllEvents()
         {
             lstEvents.Items.Clear();
-            var allEvents = EventRepository.GetAllEventsSorted("Date", true);
-            foreach (var ev in allEvents)
+            var allSorted = EventRepository.GetAllEventsSorted("Date", true);
+            foreach (var ev in allSorted)
                 lstEvents.Items.Add(ev.ToString());
         }
 
         private void btnSearch_Click(object sender, EventArgs e)
         {
             string keyword = txtSearch.Text.Trim();
-            if (keyword == "Search events...") keyword = "";
+            if (keyword == "Search event name...") keyword = ""; // FIX: ignore placeholder
 
             string selectedCategory = cmbCategory.SelectedItem?.ToString() ?? "All Categories";
-            DateTime? selectedDate = dtDate.Value.Date;
+            bool useDate = chkUseDate.Checked;
+            DateTime? selectedDate = useDate ? dtDate.Value.Date : (DateTime?)null;
 
-            bool useDateFilter = chkUseDate.Checked;
+            var results = EventRepository.SearchEvents(keyword, selectedCategory, selectedDate);
 
-            var results = EventRepository.SearchEvents(keyword, selectedCategory, selectedDate, useDateFilter);
+            string sortBy = cmbSortBy.SelectedItem?.ToString() ?? "Date";
+            bool ascending = (cmbSortOrder.SelectedItem?.ToString() ?? "Ascending") == "Ascending";
+            results = SortResults(results, sortBy, ascending);
 
             lstEvents.Items.Clear();
             if (results.Any())
@@ -128,34 +98,29 @@ namespace WindowsFormApp1
             DisplayLastViewed();
         }
 
-        private void btnClearSearch_Click(object sender, EventArgs e)
+        private List<Event> SortResults(List<Event> results, string sortBy, bool ascending)
         {
-            txtSearch.Text = "Search events...";
-            txtSearch.ForeColor = Color.Gray;
-            cmbCategory.SelectedIndex = 0;
-            cmbSortBy.SelectedIndex = 0;
-            cmbSortOrder.SelectedIndex = 0;
-            chkUseDate.Checked = false;
+            List<Event> sorted;
 
-            DisplayAllEvents();
-        }
-
-        private void lstEvents_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (lstEvents.SelectedIndex == -1) return;
-            var selectedText = lstEvents.SelectedItem.ToString();
-            var all = EventRepository.EventsByCategory.Values.SelectMany(q => q);
-            var ev = all.FirstOrDefault(x => x.ToString() == selectedText);
-
-            if (ev != null)
+            switch (sortBy.ToLowerInvariant())
             {
-                EventRepository.LastViewed.Push(ev);
-                DisplayLastViewed();
-
-                MessageBox.Show($"{ev.Title}\n\nCategory: {ev.Category}\nDate: {ev.Date:d}\n\n{ev.Description}",
-                    "Event Details", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                case "date":
+                    sorted = ascending ? results.OrderBy(r => r.Date).ToList() : results.OrderByDescending(r => r.Date).ToList();
+                    break;
+                case "title":
+                    sorted = ascending ? results.OrderBy(r => r.Title).ToList() : results.OrderByDescending(r => r.Title).ToList();
+                    break;
+                case "category":
+                    sorted = ascending ? results.OrderBy(r => r.Category).ToList() : results.OrderByDescending(r => r.Category).ToList();
+                    break;
+                default:
+                    sorted = results;
+                    break;
             }
+
+            return sorted;
         }
+
 
         private void DisplayRecommendations()
         {
@@ -163,14 +128,11 @@ namespace WindowsFormApp1
             lstRecommendations.Items.Clear();
             if (recs.Any())
             {
-                lblRecommendations.Text = "Recommended Events (based on your searches):";
+                lblRecommendations.Text = "Recommended for you:";
                 foreach (var ev in recs)
                     lstRecommendations.Items.Add(ev.ToString());
             }
-            else
-            {
-                lblRecommendations.Text = "No recommendations yet.";
-            }
+            else lblRecommendations.Text = "No recommendations yet.";
         }
 
         private void DisplayLastViewed()
@@ -181,11 +143,25 @@ namespace WindowsFormApp1
             {
                 lblLastViewed.Text = "Last viewed:";
                 foreach (var ev in last)
-                    lstLastViewed.Items.Add(ev.Title);
+                    lstLastViewed.Items.Add(ev.ToString());
             }
-            else
+            else lblLastViewed.Text = "Last viewed: (none)";
+        }
+
+        private void lstEvents_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (lstEvents.SelectedIndex == -1) return;
+
+            var selectedText = lstEvents.SelectedItem.ToString();
+            var all = EventRepository.EventsByCategory.Values.SelectMany(q => q).ToList();
+            var ev = all.FirstOrDefault(x => x.ToString() == selectedText);
+            if (ev != null)
             {
-                lblLastViewed.Text = "Last viewed: (none)";
+                EventRepository.LastViewed.Push(ev);
+                DisplayLastViewed();
+
+                MessageBox.Show($"{ev.Title}\n\nCategory: {ev.Category}\nDate: {ev.Date:d}\n\n{ev.Description}",
+                    "Event Details", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -193,18 +169,12 @@ namespace WindowsFormApp1
         {
             var title = txtNewTitle.Text.Trim();
             var cat = txtNewCategory.Text.Trim();
-            var desc = txtNewDesc.Text.Trim();
             var date = dtNewDate.Value.Date;
-
-            if (title == "Enter event title..." || cat == "Enter event category..." || desc == "Enter event description...")
-            {
-                MessageBox.Show("Please fill in all fields before submitting.");
-                return;
-            }
+            var desc = txtNewDesc.Text.Trim();
 
             if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(cat))
             {
-                MessageBox.Show("Please enter both Title and Category.");
+                MessageBox.Show("Please enter at least a Title and Category.", "Validation", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -212,35 +182,47 @@ namespace WindowsFormApp1
             EventRepository.SubmitNewEvent(newEvent);
             UpdateSubmissionQueueCount();
 
-            MessageBox.Show("Event added to queue. Click 'Process Submissions' to finalize.", "Submitted", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Event submitted to queue. Click 'Process Submissions' to add it.", "Submitted",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-            // Reset placeholders
-            txtNewTitle.Text = "Enter event title...";
-            txtNewTitle.ForeColor = Color.Gray;
-            txtNewCategory.Text = "Enter event category...";
-            txtNewCategory.ForeColor = Color.Gray;
-            txtNewDesc.Text = "Enter event description...";
-            txtNewDesc.ForeColor = Color.Gray;
+            txtNewTitle.Clear();
+            txtNewCategory.Clear();
+            txtNewDesc.Clear();
         }
 
         private void btnProcessSubmissions_Click(object sender, EventArgs e)
         {
             if (EventRepository.SubmissionQueue.Count == 0)
             {
-                MessageBox.Show("No pending submissions to process.");
+                MessageBox.Show("No pending submissions.", "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             EventRepository.ProcessSubmissions();
+
+            cmbCategory.Items.Clear();
+            cmbCategory.Items.Add("All Categories");
+            cmbCategory.Items.AddRange(EventRepository.Categories.ToArray());
+            cmbCategory.SelectedIndex = 0;
+
             DisplayAllEvents();
+            DisplayRecommendations();
             UpdateSubmissionQueueCount();
 
-            MessageBox.Show("All submissions processed successfully.", "Done", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Processed pending submissions.", "Processed", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void UpdateSubmissionQueueCount()
         {
             lblQueueCount.Text = $"Pending submissions: {EventRepository.SubmissionQueue.Count}";
         }
+
+        private void btnBack_Click(object sender, EventArgs e)
+        {
+            parentForm.ShowWelcomeScreen();
+        }
+
+        private void cmbSortBy_SelectedIndexChanged(object sender, EventArgs e) => btnSearch_Click(null, null);
+        private void cmbSortOrder_SelectedIndexChanged(object sender, EventArgs e) => btnSearch_Click(null, null);
     }
 }
